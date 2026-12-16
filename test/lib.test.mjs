@@ -31,3 +31,22 @@ test('score + bundle digest tamper-evidence + csv', () => {
   assert.notEqual(bundleDigest({ ...bundle, score: 100 }), bundle.digest);
   assert.match(toCsv(payments), /tx_hash/);
 });
+
+import { parseStroops, formatStroops, milestonePlan } from '../lib.mjs';
+test('exact stroop math: no float drift', () => {
+  assert.equal(formatStroops(parseStroops('0.1') + parseStroops('0.2')), '0.3000000');
+  const many = Array.from({ length: 1000 }, (_, i) => op({ id: String(i), amount: '0.0000001', transaction_hash: 'd'.repeat(64) }));
+  assert.equal(summarizePayments(many, CREATOR).totals.XLM.inExact, '0.0001000');
+  assert.throws(() => parseStroops('1.00000001'));
+});
+test('milestone plan: tranches sum exactly, predicates time-locked', () => {
+  const plan = milestonePlan({ creator: CREATOR, sponsor: SPONSOR, total: '100.0000001', asset: 'USDC',
+    startAt: '2026-12-16T00:00:00Z',
+    tranches: [{ label: 'signing', pct: 30, unlockDays: 0 }, { label: 'clip-live', pct: 40, unlockDays: 7 }, { label: 'views', pct: 30, unlockDays: 30 }] });
+  const sum = plan.tranches.reduce((n, t) => n + parseStroops(t.amount), 0n);
+  assert.equal(formatStroops(sum), '100.0000001');
+  assert.equal(plan.tranches[0].creatorPredicate, 'unconditional');
+  assert.match(plan.tranches[1].creatorPredicate, /not\(beforeAbsoluteTime/);
+  assert.ok(plan.tranches[2].invoiceUri.startsWith('web+stellar:pay?'));
+  assert.throws(() => milestonePlan({ creator: CREATOR, sponsor: SPONSOR, total: '10', tranches: [{ pct: 50, unlockDays: 0 }] }), /sum to 100/);
+});

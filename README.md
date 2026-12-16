@@ -8,7 +8,7 @@ escrow before the clip even ships. The creator can download a hashable
 
 Built for **Stellar Hacks: Full Orbit** (deadline 29 Dec 2026, 20:00 UTC).
 Runs on **Stellar testnet** — demo funds are friendbot-funded and hold no
-real value. **No server-held keys in v2**: the proof layer is read-only for
+real value. **No server-held keys**: the proof layer is read-only for
 any address; fans/brands pay from their own wallet via SEP-7.
 
 ![Proof page](screenshot-v2.png)
@@ -55,7 +55,13 @@ hackathon window.
    No custodian account, no trust-me.
 5. **Tx verifier** — paste a tx hash, get `PROVEN_PAYOUT` only if the tx
    succeeded *and* paid this creator in XLM/Circle USDC.
-6. **Exports** — CSV payout history and an embeddable SVG proof card for
+6. **Milestone escrow plan (v3)** — `GET /api/milestone-plan` splits a
+   campaign payout into time-locked claimable-balance tranches (e.g. 30%
+   signing / 40% clip-live +7d / 30% views +30d): creator claims each only
+   after its unlock, sponsor reclaims after unlock + 7-day grace. Exact
+   stroop math, per-tranche SEP-7 invoice. Honest scope: classic predicates
+   enforce *time*, not delivery proof — that is the Soroban roadmap.
+7. **Exports** — CSV payout history and an embeddable SVG proof card for
    bios / link-in-bio / rate-card pages. EN/ID UI toggle for SEA creators.
 
 ## Verified testnet transactions
@@ -79,7 +85,7 @@ Node ≥ 18, one dependency (`@stellar/stellar-sdk`):
 ```bash
 npm install
 npm start            # http://127.0.0.1:8913
-npm test             # unit tests: summarizer, score, bundle digest, SEP-7, CSV
+npm test             # 5 unit tests: summarizer, score, bundle, SEP-7, CSV, exact stroops, milestone plan
 ```
 
 No secrets required: the proof layer is read-only. Optional env vars
@@ -99,6 +105,7 @@ at a sponsor-signing demo service or leave unset for read-only + SEP-7).
 | `GET /api/sep7?address=&amount=&asset=XLM\|USDC&memo=` | SEP-7 payment URI |
 | `GET /api/export.csv?address=G...` | CSV payout history |
 | `GET /card.svg?address=G...` · `GET /api/embed?address=G...` | embeddable proof card |
+| `GET/POST /api/milestone-plan` | time-locked tranche escrow plan + SEP-7 invoices |
 | `POST /api/demo/tip` `{asset, amount, memo}` | live demo tip via sponsor service |
 | `POST /api/demo/escrow` `{amount}` · `POST /api/demo/claim` `{balanceId}` | claimable-balance escrow |
 
@@ -106,8 +113,12 @@ at a sponsor-signing demo service or leave unset for read-only + SEP-7).
 
 - **Classic Stellar over Soroban**: claimable balances + path payments
   already give non-custodial escrow and exact-USDC delivery with audited
-  protocol primitives. A Soroban milestone escrow (release on delivery /
-  view-count proof) is the roadmap, not claimed as done.
+  protocol primitives. v3 adds time-locked milestone tranches on the same
+  primitives; release-on-delivery/view-proof needs Soroban and stays
+  roadmap, not claimed as done.
+- **Coverage honesty (v3)**: history paginates to 500 ops (v2 silently
+  truncated at 100); every report/bundle states ops scanned + truncation.
+  Totals accumulate in exact BigInt stroops, never floats.
 - **No fake USDC.** Demo USDC is real Circle testnet USDC bought on the
   DEX via path payment, so the issuer check is meaningful.
 - **Friendbot funding is not a payout** — only payment/path-payment ops

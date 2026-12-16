@@ -1,9 +1,9 @@
-// Vinonimous Creator Payout Proof v2 — no server-held keys.
+// Vinonimous Creator Payout Proof v3 — no server-held keys.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { USDC_ISSUER, isValidAddress, sep7PayUri, loadCreator, verifyTx, proofBundle, bundleDigest, toCsv } from './lib.mjs';
+import { USDC_ISSUER, isValidAddress, sep7PayUri, loadCreator, verifyTx, proofBundle, bundleDigest, toCsv, milestonePlan } from './lib.mjs';
 
 const PORT = process.env.PORT || 8913;
 const DEMO_CREATOR = process.env.DEMO_CREATOR || 'GBHSKDOEOCZKTTZN5QMF44MS3YWSG4BTOZ5UIB2AY32KWRYSGSB556RY';
@@ -36,7 +36,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return send(res, 200, fs.readFileSync(path.join(here, 'public', 'index.html'), 'utf8'), 'text/html; charset=utf-8');
     }
-    if (url.pathname === '/api/health') return send(res, 200, { ok: true, version: '2.0', network: 'stellar-testnet', creator: DEMO_CREATOR, serverHeldKeys: false });
+    if (url.pathname === '/api/health') return send(res, 200, { ok: true, version: '3.0', network: 'stellar-testnet', creator: DEMO_CREATOR, serverHeldKeys: false });
     if (url.pathname === '/api/config') return send(res, 200, { network: 'testnet', horizon: 'https://horizon-testnet.stellar.org', usdcIssuer: USDC_ISSUER, creator: DEMO_CREATOR, sponsor: DEMO_SPONSOR, seedTx: SEED_TX });
     const address = (url.searchParams.get('address') || DEMO_CREATOR).trim();
     if (['/api/creator', '/api/proof', '/api/export.csv', '/card.svg', '/api/embed'].includes(url.pathname)) {
@@ -63,6 +63,11 @@ const server = http.createServer(async (req, res) => {
       if (!isValidAddress(address)) return send(res, 400, { error: 'invalid Stellar address' });
       return send(res, 200, { uri: sep7PayUri({ destination: address, amount: url.searchParams.get('amount'), asset: url.searchParams.get('asset') || 'XLM', memo: url.searchParams.get('memo') || 'vinonimous-tip' }) });
     }
+    if (url.pathname === '/api/milestone-plan') {
+      const q = req.method === 'POST' ? await readBody(req) : Object.fromEntries(url.searchParams);
+      const tranches = typeof q.tranches === 'string' ? JSON.parse(q.tranches) : q.tranches;
+      return send(res, 200, milestonePlan({ creator: q.creator || DEMO_CREATOR, sponsor: q.sponsor || DEMO_SPONSOR, total: q.total || '100', asset: q.asset || 'XLM', tranches: tranches || [{ label: 'signing', pct: 30, unlockDays: 0 }, { label: 'clip-live', pct: 40, unlockDays: 7 }, { label: 'views-30d', pct: 30, unlockDays: 30 }] }));
+    }
     if (req.method === 'POST' && url.pathname === '/api/proof/verify') {
       const bundle = await readBody(req);
       const digestOk = bundle.digest === bundleDigest(bundle);
@@ -84,4 +89,4 @@ const server = http.createServer(async (req, res) => {
     return send(res, 500, { error: String(detail).slice(0, 300) });
   }
 });
-server.listen(PORT, '127.0.0.1', () => console.log(`payout-proof v2 on 127.0.0.1:${PORT} creator=${DEMO_CREATOR}`));
+server.listen(PORT, '127.0.0.1', () => console.log(`payout-proof v3 on 127.0.0.1:${PORT} creator=${DEMO_CREATOR}`));

@@ -1,4 +1,4 @@
-# Stellar Hacks: Full Orbit — submission package (v2)
+# Stellar Hacks: Full Orbit — submission package (v3)
 
 Deadline: **29 Dec 2026, 20:00 UTC** · $10,000 pool, top 10, paid in XLM.
 Judging: working product 30 · innovation 25 · market fit 25 · code quality 20.
@@ -14,7 +14,7 @@ Vinonimous — Creator Payout Proof on Stellar
 Shareable proof page where anyone can verify a clip creator's XLM + Circle
 USDC payouts on Stellar — proof score, payer leaderboard, live tip jar
 (exact USDC via DEX path payment), claimable-balance campaign escrow, and a
-hashable proof bundle for sponsor rate cards.
+hashable proof bundle for sponsor rate cards, and time-locked milestone escrow tranches.
 
 ## Links to submit (recheck tunnel right before submitting)
 - Live demo v2: https://connections-studies-tracy-value.trycloudflare.com
@@ -41,7 +41,8 @@ hashable proof bundle for sponsor rate cards.
 3. Tip jar: send 2 USDC → real path-payment tx, feed + totals update.
 4. Escrow: claim the open 25 XLM, or lock a new escrow then claim it.
 5. Verify box prefilled with seed USDC tx → PROVEN_PAYOUT.
-6. Paste any other G... address; copy embed card for a bio page.
+6. Milestone plan: /api/milestone-plan splits 100 USDC 30/40/30 with unlock predicates.
+7. Paste any other G... address; copy embed card for a bio page.
 
 ## Video script (<=2:30, voiceover + burned subtitles)
 [0:00] "Brands pay clip creators in DMs and screenshots. Nobody can prove
