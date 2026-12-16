@@ -15,7 +15,7 @@ any address; fans/brands pay from their own wallet via SEP-7.
 
 ## Live demo
 
-- Demo: https://connections-studies-tracy-value.trycloudflare.com
+- Demo: https://atahucu-ctrl.github.io/vinonimous-creator-payout-proof/ (static snapshot demo on GitHub Pages; run locally for live data)
   (Cloudflare quick tunnel from the demo VPS — URL can change on restart;
   check `/root/stellar-payout-proof-v2/tunnel.log` on the host)
 - Demo creator: `GBHSKDOEOCZKTTZN5QMF44MS3YWSG4BTOZ5UIB2AY32KWRYSGSB556RY`
