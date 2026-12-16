@@ -191,3 +191,41 @@ export function milestonePlan({ creator, sponsor, total, asset = 'XLM', tranches
     nextStep: 'Sponsor creates one claimable balance per tranche with the predicates above; creator claims each after its unlock.',
   };
 }
+
+/**
+ * v3.1 leap: turn the milestone plan into a real, signable transaction.
+ * Builds ONE unsigned XDR with a createClaimableBalance op per tranche and
+ * the exact predicates from milestonePlan. The sponsor reviews + signs in
+ * their own wallet (Freighter / Stellar Lab) — server never holds keys.
+ * `sequence` must be the sponsor account's current sequence (fetch from
+ * Horizon before signing; a stale sequence simply fails on-chain, safely).
+ */
+export function buildMilestoneTx({ creator, sponsor, total, asset = 'XLM', tranches, startAt, graceDays = 7, sequence = '0', fee = '1000' }) {
+  const plan = milestonePlan({ creator, sponsor, total, asset, tranches, startAt, graceDays });
+  const start = Math.floor(Date.parse(startAt || new Date().toISOString()) / 1000);
+  const assetObj = asset === 'XLM' ? StellarSdk.Asset.native() : new StellarSdk.Asset('USDC', USDC_ISSUER);
+  const account = new StellarSdk.Account(sponsor, String(sequence));
+  const builder = new StellarSdk.TransactionBuilder(account, {
+    fee: String(fee), networkPassphrase: StellarSdk.Networks.TESTNET,
+  });
+  plan.tranches.forEach((t, i) => {
+    const unlockDays = Number(tranches[i].unlockDays ?? 0);
+    const unlockAt = start + Math.round(unlockDays * 86400);
+    const reclaimAt = unlockAt + Math.round(graceDays * 86400);
+    const creatorPredicate = unlockDays === 0
+      ? StellarSdk.Claimant.predicateUnconditional()
+      : StellarSdk.Claimant.predicateNot(StellarSdk.Claimant.predicateBeforeAbsoluteTime(String(unlockAt)));
+    const sponsorPredicate = StellarSdk.Claimant.predicateNot(
+      StellarSdk.Claimant.predicateBeforeAbsoluteTime(String(reclaimAt)));
+    builder.addOperation(StellarSdk.Operation.createClaimableBalance({
+      asset: assetObj, amount: t.amount,
+      claimants: [new StellarSdk.Claimant(creator, creatorPredicate), new StellarSdk.Claimant(sponsor, sponsorPredicate)],
+    }));
+  });
+  const tx = builder.setTimeout(86400).build();
+  return {
+    ...plan, unsignedXdr: tx.toXDR(), networkPassphrase: StellarSdk.Networks.TESTNET,
+    signHow: 'Sponsor: paste unsignedXdr into Stellar Lab / Freighter (testnet), verify amounts + predicates, sign + submit. Fetch a fresh sequence first if this XDR was built with a placeholder.',
+    sequenceUsed: String(sequence),
+  };
+}

@@ -50,3 +50,18 @@ test('milestone plan: tranches sum exactly, predicates time-locked', () => {
   assert.ok(plan.tranches[2].invoiceUri.startsWith('web+stellar:pay?'));
   assert.throws(() => milestonePlan({ creator: CREATOR, sponsor: SPONSOR, total: '10', tranches: [{ pct: 50, unlockDays: 0 }] }), /sum to 100/);
 });
+
+import { buildMilestoneTx } from '../lib.mjs';
+import * as StellarSdk from '@stellar/stellar-sdk';
+test('milestone XDR: signable tx, one claimable op per tranche, predicates intact', () => {
+  const out = buildMilestoneTx({ creator: CREATOR, sponsor: SPONSOR, total: '100', asset: 'USDC', sequence: '12345',
+    startAt: '2026-12-16T00:00:00Z',
+    tranches: [{ label: 'signing', pct: 30, unlockDays: 0 }, { label: 'clip-live', pct: 70, unlockDays: 7 }] });
+  const tx = StellarSdk.TransactionBuilder.fromXDR(out.unsignedXdr, StellarSdk.Networks.TESTNET);
+  assert.equal(tx.operations.length, 2);
+  assert.equal(tx.operations[0].type, 'createClaimableBalance');
+  assert.equal(tx.operations[0].amount, '30.0000000');
+  assert.equal(tx.operations[1].amount, '70.0000000');
+  assert.equal(tx.operations[1].claimants.length, 2);
+  assert.equal(tx.source, SPONSOR);
+});

@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { USDC_ISSUER, isValidAddress, sep7PayUri, loadCreator, verifyTx, proofBundle, bundleDigest, toCsv, milestonePlan } from './lib.mjs';
+import { USDC_ISSUER, isValidAddress, sep7PayUri, loadCreator, verifyTx, proofBundle, bundleDigest, toCsv, milestonePlan, buildMilestoneTx } from './lib.mjs';
 
 const PORT = process.env.PORT || 8913;
 const DEMO_CREATOR = process.env.DEMO_CREATOR || 'GBHSKDOEOCZKTTZN5QMF44MS3YWSG4BTOZ5UIB2AY32KWRYSGSB556RY';
@@ -66,7 +66,9 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/milestone-plan') {
       const q = req.method === 'POST' ? await readBody(req) : Object.fromEntries(url.searchParams);
       const tranches = typeof q.tranches === 'string' ? JSON.parse(q.tranches) : q.tranches;
-      return send(res, 200, milestonePlan({ creator: q.creator || DEMO_CREATOR, sponsor: q.sponsor || DEMO_SPONSOR, total: q.total || '100', asset: q.asset || 'XLM', tranches: tranches || [{ label: 'signing', pct: 30, unlockDays: 0 }, { label: 'clip-live', pct: 40, unlockDays: 7 }, { label: 'views-30d', pct: 30, unlockDays: 30 }] }));
+      const args = { creator: q.creator || DEMO_CREATOR, sponsor: q.sponsor || DEMO_SPONSOR, total: q.total || '100', asset: q.asset || 'XLM', tranches: tranches || [{ label: 'signing', pct: 30, unlockDays: 0 }, { label: 'clip-live', pct: 40, unlockDays: 7 }, { label: 'views-30d', pct: 30, unlockDays: 30 }] };
+      if (url.searchParams.get('xdr') === '1' || q.xdr) return send(res, 200, buildMilestoneTx({ ...args, sequence: q.sequence || '0' }));
+      return send(res, 200, milestonePlan(args));
     }
     if (req.method === 'POST' && url.pathname === '/api/proof/verify') {
       const bundle = await readBody(req);
