@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { USDC_ISSUER, isValidAddress, sep7PayUri, loadCreator, verifyTx, proofBundle, bundleDigest, toCsv, milestonePlan, buildMilestoneTx } from './lib.mjs';
+import { USDC_ISSUER, isValidAddress, sep7PayUri, loadCreator, verifyTx, proofBundle, bundleDigest, toCsv, milestonePlan, buildMilestoneTx, buildWalletTx, horizon } from './lib.mjs';
 
 const PORT = process.env.PORT || 8913;
 const DEMO_CREATOR = process.env.DEMO_CREATOR || 'GBHSKDOEOCZKTTZN5QMF44MS3YWSG4BTOZ5UIB2AY32KWRYSGSB556RY';
@@ -35,6 +35,11 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return send(res, 200, fs.readFileSync(path.join(here, 'public', 'index.html'), 'utf8'), 'text/html; charset=utf-8');
+    }
+    if (url.pathname.startsWith('/vendor/')) {
+      const file = path.join(here, 'public', 'vendor', path.basename(url.pathname));
+      if (!fs.existsSync(file)) return send(res, 404, { error: 'not found' });
+      return send(res, 200, fs.readFileSync(file, 'utf8'), 'application/javascript; charset=utf-8');
     }
     if (url.pathname === '/api/health') return send(res, 200, { ok: true, version: '3.0', network: 'stellar-testnet', creator: DEMO_CREATOR, serverHeldKeys: false });
     if (url.pathname === '/api/config') return send(res, 200, { network: 'testnet', horizon: 'https://horizon-testnet.stellar.org', usdcIssuer: USDC_ISSUER, creator: DEMO_CREATOR, sponsor: DEMO_SPONSOR, seedTx: SEED_TX });
@@ -69,6 +74,18 @@ const server = http.createServer(async (req, res) => {
       const args = { creator: q.creator || DEMO_CREATOR, sponsor: q.sponsor || DEMO_SPONSOR, total: q.total || '100', asset: q.asset || 'XLM', tranches: tranches || [{ label: 'signing', pct: 30, unlockDays: 0 }, { label: 'clip-live', pct: 40, unlockDays: 7 }, { label: 'views-30d', pct: 30, unlockDays: 30 }] };
       if (url.searchParams.get('xdr') === '1' || q.xdr) return send(res, 200, buildMilestoneTx({ ...args, sequence: q.sequence || '0' }));
       return send(res, 200, milestonePlan(args));
+    }
+    if (req.method === 'POST' && url.pathname === '/api/wallet/build') {
+      // Freighter flow: server builds unsigned XDR (fresh sequence from
+      // Horizon), visitor signs in their own wallet, submits to Horizon.
+      const q = await readBody(req);
+      if (!isValidAddress(q.source || '')) return send(res, 400, { error: 'source must be a valid G... address' });
+      const acct = await horizon.loadAccount(q.source);
+      return send(res, 200, buildWalletTx({
+        kind: q.kind, source: q.source, destination: q.destination || DEMO_CREATOR,
+        asset: q.asset || 'XLM', amount: q.amount, memo: q.memo, balanceId: q.balanceId,
+        sequence: acct.sequence,
+      }));
     }
     if (req.method === 'POST' && url.pathname === '/api/proof/verify') {
       const bundle = await readBody(req);

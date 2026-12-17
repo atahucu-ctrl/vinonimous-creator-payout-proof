@@ -108,3 +108,31 @@ Freighter signing agar innovation tidak nol di tema mixtape.
 - **27 Des:** freeze fitur, recheck semua tx/demo/test dari clone bersih.
 - **28 Des:** final package + submit rehearsal (isi BUIDL, jangan submit).
 - **29 Des sebelum 20:00 UTC:** submit SEKALI, screenshot konfirmasi.
+
+## Status link 16 Des 2026 malam (VPS Altare suspend)
+Demo trycloudflare mati; rehost GitHub Pages static snapshot LIVE
+terverifikasi 200 ~19:15 WIB. Detail + field edit: `UPDATE-PACK.md`.
+
+## Update lever 17 Des 2026 (dikerjakan, bukti live)
+
+- **Tranche milestone DIEKSEKUSI on-chain testnet**: tx
+  `e5940e4db65e3d6fd934e97089e8ea1371eb76cc9a0486dad04578a36391fed2`
+  ledger 6292363 sukses, 100 XLM 30/40/30 (signing unconditional,
+  clip-live unlock 24 Des 2026, views unlock 16 Jan 2027), claimable ID
+  per tranche di `milestone-proof.json`, screenshot
+  `milestone-proof-20261217.png`. Sponsor demo BARU
+  `GBN4FHY6JPHP33O2SQR5KV5WXO6T5AC67EL5GVTCTSYQ7OFAUPZGPGDS`
+  (friendbot, kunci lama hanya di VPS suspend; secret baru ter-backup
+  mode 600 di luar repo hari itu juga, tidak di-commit).
+- **Freighter connect/sign tip+escrow+milestone**: UI + endpoint
+  `POST /api/wallet/build` (unsigned XDR, sequence segar Horizon) +
+  fallback build XDR in-browser pakai SDK vendored
+  (`public/vendor/` stellar-sdk 17.5.0 + freighter-api 6.0.1) sehingga
+  signing jalan juga di snapshot statis GitHub Pages. Build XDR browser
+  terbukti headless (XDR_OK, freighterApi functions ada); sign beneran
+  butuh extension Freighter juri — belum teruji end-to-end dengan
+  extension asli. Test **7/7 lolos**.
+- Gap tersisa vs top 1-3: belum ada Soroban (Policy Pay/Arisan tetap
+  unggul innovation), demo utama masih snapshot statis (live server
+  menunggu VPS pulih — retry terjadwal 18 Des 09:00 WIB), video v3
+  belum. Target top-10 makin kokoh; top-3 masih butuh Soroban/video.

@@ -229,3 +229,51 @@ export function buildMilestoneTx({ creator, sponsor, total, asset = 'XLM', tranc
     sequenceUsed: String(sequence),
   };
 }
+
+/**
+ * v3.2 Freighter lever: build an unsigned XDR the visitor signs in their
+ * own Freighter wallet (tip payment, escrow lock, or escrow claim).
+ * Server never holds keys; sequence must be the source account's current
+ * sequence (server fetches it from Horizon when the caller omits it).
+ */
+export function buildWalletTx({ kind, source, destination, asset = 'XLM', amount, memo, balanceId, sequence = '0', fee = '1000' }) {
+  if (!isValidAddress(source || '')) throw new Error('source must be a valid G... address');
+  if (!['tip', 'escrow', 'claim'].includes(kind)) throw new Error('kind must be tip|escrow|claim');
+  if (!['XLM', 'USDC'].includes(asset)) throw new Error('asset must be XLM or USDC');
+  const assetObj = asset === 'XLM' ? StellarSdk.Asset.native() : new StellarSdk.Asset('USDC', USDC_ISSUER);
+  const account = new StellarSdk.Account(source, String(sequence));
+  const builder = new StellarSdk.TransactionBuilder(account, {
+    fee: String(fee), networkPassphrase: StellarSdk.Networks.TESTNET,
+  });
+  if (kind === 'claim') {
+    if (!/^[0-9a-fA-F]{72}$/.test(balanceId || '')) throw new Error('balanceId must be 72 hex chars');
+    builder.addOperation(StellarSdk.Operation.claimClaimableBalance({ balanceId }));
+  } else {
+    if (!isValidAddress(destination || '')) throw new Error('destination must be a valid G... address');
+    const stroops = parseStroops(amount);
+    if (stroops <= 0n) throw new Error('amount must be > 0');
+    const amt = formatStroops(stroops);
+    if (kind === 'tip') {
+      builder.addOperation(StellarSdk.Operation.payment({ destination, asset: assetObj, amount: amt }));
+      if (memo) builder.addMemo(StellarSdk.Memo.text(String(memo).slice(0, 28)));
+    } else {
+      // Escrow: creator claims anytime; sponsor reclaims after 7 days.
+      const reclaimAt = Math.floor(Date.now() / 1000) + 7 * 86400;
+      builder.addOperation(StellarSdk.Operation.createClaimableBalance({
+        asset: assetObj, amount: amt,
+        claimants: [
+          new StellarSdk.Claimant(destination, StellarSdk.Claimant.predicateUnconditional()),
+          new StellarSdk.Claimant(source, StellarSdk.Claimant.predicateNot(
+            StellarSdk.Claimant.predicateBeforeAbsoluteTime(String(reclaimAt)))),
+        ],
+      }));
+    }
+  }
+  const tx = builder.setTimeout(86400).build();
+  return {
+    kind, source, destination: destination || null, asset, amount: amount ? formatStroops(parseStroops(amount)) : null,
+    unsignedXdr: tx.toXDR(), networkPassphrase: StellarSdk.Networks.TESTNET,
+    signHow: 'Sign unsignedXdr in Freighter (testnet), then submit the signed XDR to Horizon testnet.',
+    sequenceUsed: String(sequence),
+  };
+}

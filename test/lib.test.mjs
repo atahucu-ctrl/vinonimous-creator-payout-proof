@@ -65,3 +65,22 @@ test('milestone XDR: signable tx, one claimable op per tranche, predicates intac
   assert.equal(tx.operations[1].claimants.length, 2);
   assert.equal(tx.source, SPONSOR);
 });
+
+import { buildWalletTx } from '../lib.mjs';
+test('wallet XDR: Freighter tip/escrow/claim decode correctly', () => {
+  const tip = buildWalletTx({ kind: 'tip', source: SPONSOR, destination: CREATOR, asset: 'USDC', amount: '5', memo: 'great-clip', sequence: '999' });
+  const t1 = StellarSdk.TransactionBuilder.fromXDR(tip.unsignedXdr, StellarSdk.Networks.TESTNET);
+  assert.equal(t1.operations[0].type, 'payment');
+  assert.equal(t1.operations[0].amount, '5.0000000');
+  assert.equal(t1.operations[0].asset.issuer, USDC_ISSUER);
+  assert.equal(t1.source, SPONSOR);
+  const esc = buildWalletTx({ kind: 'escrow', source: SPONSOR, destination: CREATOR, amount: '25', sequence: '999' });
+  const t2 = StellarSdk.TransactionBuilder.fromXDR(esc.unsignedXdr, StellarSdk.Networks.TESTNET);
+  assert.equal(t2.operations[0].type, 'createClaimableBalance');
+  assert.equal(t2.operations[0].claimants.length, 2);
+  const claim = buildWalletTx({ kind: 'claim', source: CREATOR, balanceId: '0000000084882475a99dc1ffa63a144aa2239f67179c1f12316f1a3de9ae5852a6b1ddbe', sequence: '999' });
+  const t3 = StellarSdk.TransactionBuilder.fromXDR(claim.unsignedXdr, StellarSdk.Networks.TESTNET);
+  assert.equal(t3.operations[0].type, 'claimClaimableBalance');
+  assert.throws(() => buildWalletTx({ kind: 'tip', source: 'nope', destination: CREATOR, amount: '1' }));
+  assert.throws(() => buildWalletTx({ kind: 'bogus', source: SPONSOR, destination: CREATOR, amount: '1' }));
+});

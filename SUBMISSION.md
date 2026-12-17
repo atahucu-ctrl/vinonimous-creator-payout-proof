@@ -17,7 +17,7 @@ USDC payouts on Stellar — proof score, payer leaderboard, live tip jar
 hashable proof bundle for sponsor rate cards, and time-locked milestone escrow tranches.
 
 ## Links to submit (recheck tunnel right before submitting)
-- Live demo v2: https://connections-studies-tracy-value.trycloudflare.com
+- Live demo v2: https://atahucu-ctrl.github.io/vinonimous-creator-payout-proof/
   (quick tunnel; check `/root/stellar-payout-proof-v2/tunnel.log` on VPS)
 - Repo: PENDING public push — local git committed (9f20970), gh not logged
   in on this VM. Suggested name: `vinonimous-creator-payout-proof`.
@@ -34,6 +34,8 @@ hashable proof bundle for sponsor rate cards, and time-locked milestone escrow t
 - Escrow claim: 3918aade79e8de97ed253d84c69dd55e4dbf56f522939b80647362a00afcb701
 - Open escrow for judges: 93cddbd065649541a5ac16f10af6ec7d86c4a4401148d88bcc6ad49d3cd02555
 - v2 live tip 15 Dec: 96a6426aeefc9cb7b6d4c3c4ae85c590141a535176db8b9bd4288fdb4eaae63a
+- **Milestone escrow EXECUTED 17 Dec: e5940e4db65e3d6fd934e97089e8ea1371eb76cc9a0486dad04578a36391fed2** (100 XLM, tranches 30 signing unconditional / 40 clip-live unlock 24 Dec / 30 views unlock 16 Jan 2027; sponsor GBN4FHY6JPHP33O2SQR5KV5WXO6T5AC67EL5GVTCTSYQ7OFAUPZGPGDS; claimable IDs in milestone-proof.json)
+- Freighter connect/sign tip+escrow+milestone live in UI (vendored SDK, works on static Pages snapshot too); test 7/7
 
 ## Judge walkthrough (60 seconds)
 1. Open demo → proof page: score 70, totals, top payer, monthly chart.
