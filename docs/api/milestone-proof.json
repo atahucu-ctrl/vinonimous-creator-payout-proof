@@ -1,0 +1,50 @@
+{
+  "kind": "vinonimous-milestone-escrow-proof",
+  "network": "stellar-testnet",
+  "executedAt": "2026-12-17T05:31:09Z",
+  "sponsor": "GBN4FHY6JPHP33O2SQR5KV5WXO6T5AC67EL5GVTCTSYQ7OFAUPZGPGDS",
+  "creator": "GBHSKDOEOCZKTTZN5QMF44MS3YWSG4BTOZ5UIB2AY32KWRYSGSB556RY",
+  "note": "Sponsor is a fresh friendbot-funded testnet demo account (old sponsor key only on suspended Altare VPS). Secret backed up mode 600 outside the repo, never committed. Tx signed from the unsigned XDR built by buildMilestoneTx (lib.mjs).",
+  "total": "100.0000000",
+  "asset": "XLM",
+  "graceDays": 7,
+  "txHash": "e5940e4db65e3d6fd934e97089e8ea1371eb76cc9a0486dad04578a36391fed2",
+  "ledger": 6292363,
+  "successful": true,
+  "explorer": "https://stellar.expert/explorer/testnet/tx/e5940e4db65e3d6fd934e97089e8ea1371eb76cc9a0486dad04578a36391fed2",
+  "tranches": [
+    {
+      "label": "signing",
+      "pct": 30,
+      "amount": "30.0000000",
+      "asset": "XLM",
+      "unlockAt": "2026-12-17T05:31:05Z",
+      "creatorPredicate": "unconditional",
+      "sponsorReclaimPredicate": "not(beforeAbsoluteTime(1798090265))",
+      "claimableBalanceId": "0000000084882475a99dc1ffa63a144aa2239f67179c1f12316f1a3de9ae5852a6b1ddbe",
+      "claimableExplorer": "https://stellar.expert/explorer/testnet/claimable-balance/0000000084882475a99dc1ffa63a144aa2239f67179c1f12316f1a3de9ae5852a6b1ddbe"
+    },
+    {
+      "label": "clip-live",
+      "pct": 40,
+      "amount": "40.0000000",
+      "asset": "XLM",
+      "unlockAt": "2026-12-24T05:31:05Z",
+      "creatorPredicate": "not(beforeAbsoluteTime(1798090265))",
+      "sponsorReclaimPredicate": "not(beforeAbsoluteTime(1798695065))",
+      "claimableBalanceId": "00000000bfcb1bfbdcf5782481e9c39e2ef87903e5a0c66d0c13c0451e2d309acd60aa59",
+      "claimableExplorer": "https://stellar.expert/explorer/testnet/claimable-balance/00000000bfcb1bfbdcf5782481e9c39e2ef87903e5a0c66d0c13c0451e2d309acd60aa59"
+    },
+    {
+      "label": "views-30d",
+      "pct": 30,
+      "amount": "30.0000000",
+      "asset": "XLM",
+      "unlockAt": "2027-01-16T05:31:05Z",
+      "creatorPredicate": "not(beforeAbsoluteTime(1800077465))",
+      "sponsorReclaimPredicate": "not(beforeAbsoluteTime(1800682265))",
+      "claimableBalanceId": "000000001e0b594f48f34e88672d14f0de7f0f032c5e63de619ecf9848da94922824ce21",
+      "claimableExplorer": "https://stellar.expert/explorer/testnet/claimable-balance/000000001e0b594f48f34e88672d14f0de7f0f032c5e63de619ecf9848da94922824ce21"
+    }
+  ]
+}

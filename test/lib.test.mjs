@@ -31,3 +31,56 @@ test('score + bundle digest tamper-evidence + csv', () => {
   assert.notEqual(bundleDigest({ ...bundle, score: 100 }), bundle.digest);
   assert.match(toCsv(payments), /tx_hash/);
 });
+
+import { parseStroops, formatStroops, milestonePlan } from '../lib.mjs';
+test('exact stroop math: no float drift', () => {
+  assert.equal(formatStroops(parseStroops('0.1') + parseStroops('0.2')), '0.3000000');
+  const many = Array.from({ length: 1000 }, (_, i) => op({ id: String(i), amount: '0.0000001', transaction_hash: 'd'.repeat(64) }));
+  assert.equal(summarizePayments(many, CREATOR).totals.XLM.inExact, '0.0001000');
+  assert.throws(() => parseStroops('1.00000001'));
+});
+test('milestone plan: tranches sum exactly, predicates time-locked', () => {
+  const plan = milestonePlan({ creator: CREATOR, sponsor: SPONSOR, total: '100.0000001', asset: 'USDC',
+    startAt: '2026-12-16T00:00:00Z',
+    tranches: [{ label: 'signing', pct: 30, unlockDays: 0 }, { label: 'clip-live', pct: 40, unlockDays: 7 }, { label: 'views', pct: 30, unlockDays: 30 }] });
+  const sum = plan.tranches.reduce((n, t) => n + parseStroops(t.amount), 0n);
+  assert.equal(formatStroops(sum), '100.0000001');
+  assert.equal(plan.tranches[0].creatorPredicate, 'unconditional');
+  assert.match(plan.tranches[1].creatorPredicate, /not\(beforeAbsoluteTime/);
+  assert.ok(plan.tranches[2].invoiceUri.startsWith('web+stellar:pay?'));
+  assert.throws(() => milestonePlan({ creator: CREATOR, sponsor: SPONSOR, total: '10', tranches: [{ pct: 50, unlockDays: 0 }] }), /sum to 100/);
+});
+
+import { buildMilestoneTx } from '../lib.mjs';
+import * as StellarSdk from '@stellar/stellar-sdk';
+test('milestone XDR: signable tx, one claimable op per tranche, predicates intact', () => {
+  const out = buildMilestoneTx({ creator: CREATOR, sponsor: SPONSOR, total: '100', asset: 'USDC', sequence: '12345',
+    startAt: '2026-12-16T00:00:00Z',
+    tranches: [{ label: 'signing', pct: 30, unlockDays: 0 }, { label: 'clip-live', pct: 70, unlockDays: 7 }] });
+  const tx = StellarSdk.TransactionBuilder.fromXDR(out.unsignedXdr, StellarSdk.Networks.TESTNET);
+  assert.equal(tx.operations.length, 2);
+  assert.equal(tx.operations[0].type, 'createClaimableBalance');
+  assert.equal(tx.operations[0].amount, '30.0000000');
+  assert.equal(tx.operations[1].amount, '70.0000000');
+  assert.equal(tx.operations[1].claimants.length, 2);
+  assert.equal(tx.source, SPONSOR);
+});
+
+import { buildWalletTx } from '../lib.mjs';
+test('wallet XDR: Freighter tip/escrow/claim decode correctly', () => {
+  const tip = buildWalletTx({ kind: 'tip', source: SPONSOR, destination: CREATOR, asset: 'USDC', amount: '5', memo: 'great-clip', sequence: '999' });
+  const t1 = StellarSdk.TransactionBuilder.fromXDR(tip.unsignedXdr, StellarSdk.Networks.TESTNET);
+  assert.equal(t1.operations[0].type, 'payment');
+  assert.equal(t1.operations[0].amount, '5.0000000');
+  assert.equal(t1.operations[0].asset.issuer, USDC_ISSUER);
+  assert.equal(t1.source, SPONSOR);
+  const esc = buildWalletTx({ kind: 'escrow', source: SPONSOR, destination: CREATOR, amount: '25', sequence: '999' });
+  const t2 = StellarSdk.TransactionBuilder.fromXDR(esc.unsignedXdr, StellarSdk.Networks.TESTNET);
+  assert.equal(t2.operations[0].type, 'createClaimableBalance');
+  assert.equal(t2.operations[0].claimants.length, 2);
+  const claim = buildWalletTx({ kind: 'claim', source: CREATOR, balanceId: '0000000084882475a99dc1ffa63a144aa2239f67179c1f12316f1a3de9ae5852a6b1ddbe', sequence: '999' });
+  const t3 = StellarSdk.TransactionBuilder.fromXDR(claim.unsignedXdr, StellarSdk.Networks.TESTNET);
+  assert.equal(t3.operations[0].type, 'claimClaimableBalance');
+  assert.throws(() => buildWalletTx({ kind: 'tip', source: 'nope', destination: CREATOR, amount: '1' }));
+  assert.throws(() => buildWalletTx({ kind: 'bogus', source: SPONSOR, destination: CREATOR, amount: '1' }));
+});

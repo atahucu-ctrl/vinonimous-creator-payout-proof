@@ -62,6 +62,12 @@ footer{color:var(--mut);margin-top:36px;font-size:13.5px;line-height:1.6}
 <label>Escrow amount (XLM)</label><input id="escAmount" type="number" value="25" min="1">
 <button id="escBtn" style="width:100%">Lock escrow for creator</button>
 <h2 style="margin-top:20px">Waiting to claim</h2><div id="escrowList" class="mut">—</div></div>
+<div class="card"><h2>Your wallet — Freighter</h2><p>Connect Freighter (testnet) and sign it yourself: tip, escrow lock, or milestone tranches. The server only builds the unsigned XDR — it never holds your keys.</p>
+<button id="frConnect" style="width:100%">Connect Freighter</button>
+<p class="small mut" id="frAddr" style="margin-top:10px">Not connected. No Freighter? Install it from freighter.app, switch to Testnet, fund via friendbot.</p>
+<div class="row"><button class="alt" id="frTip">Sign tip (amount above)</button><button class="alt" id="frEscrow">Sign escrow (amount above)</button></div>
+<button class="alt" id="frMilestone" style="width:100%;margin-top:10px">Sign milestone escrow 100 XLM (30/40/30)</button>
+<p class="small mut">Executed for real on testnet 17 Dec 2026: milestone tranches tx <a target="_blank" href="https://stellar.expert/explorer/testnet/tx/e5940e4db65e3d6fd934e97089e8ea1371eb76cc9a0486dad04578a36391fed2">e5940e4d…fed2 ↗</a> (30 signing / 40 clip-live +7d / 30 views +30d, claimable balances in milestone-proof.json).</p></div>
 <div class="card"><h2>Verify a payout tx</h2><p>Got a hash from a sponsor? Prove it paid this creator in XLM / Circle USDC.</p>
 <label>Transaction hash</label><input id="vTx" placeholder="64-char hex hash">
 <button id="vBtn" style="width:100%">Verify payout</button><div id="vOut" class="small" style="margin-top:12px"></div></div>
@@ -78,7 +84,7 @@ async function load(address){
   $('creatorBox').innerHTML='Creator <span class="mono">'+address+'</span> · <a target="_blank" href="https://stellar.expert/explorer/testnet/account/'+address+'">stellar.expert ↗</a>';
   const d=await j('/api/creator?address='+address);
   $('ring').style.setProperty('--p',d.score);$('score').textContent=d.score;$('verdict').textContent=d.verdict;
-  $('verdictNote').textContent=`${d.totals.USDC.in} USDC + ${d.totals.XLM.in} XLM verified received from ${d.leaderboard.length} payer(s). Bundle this proof for sponsors — its SHA-256 digest makes tampering obvious.`;
+  $('verdictNote').textContent=`${d.totals.USDC.in} USDC + ${d.totals.XLM.in} XLM verified received from ${d.leaderboard.length} payer(s). Bundle this proof for sponsors — its SHA-256 digest makes tampering obvious. Scanned ${d.coverage?.opsScanned ?? '?'} ops${d.coverage?.truncated ? ' (window truncated — older history exists)' : ''}.`;
   $('balances').innerHTML=d.balances.map(b=>'<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>'+b.asset+(b.isCircleUsdc?' <span class="badge">Circle</span>':'')+'</span><b>'+fmt(b.balance)+'</b></div>').join('')+(d.hasUsdcTrustline?'':'<p class="small">No Circle USDC trustline yet.</p>');
   $('totals').innerHTML=['XLM','USDC'].map(k=>'<div style="padding:7px 0;border-bottom:1px solid var(--line)"><b style="font-size:24px">'+fmt(d.totals[k].in)+'</b> '+k+' received<br><span class="mut small">'+fmt(d.totals[k].out)+' sent · '+d.totals[k].count+' payments</span></div>').join('');
   $('payers').innerHTML=d.leaderboard.length?d.leaderboard.map((p,i)=>'<div style="padding:7px 0;border-bottom:1px solid var(--line)"><b>#'+(i+1)+'</b> <span class="mono">'+short(p.address)+'</span><br><span class="mut small">'+fmt(p.USDC)+' USDC · '+fmt(p.XLM)+' XLM · '+p.count+' payout(s)</span></div>').join(''):'No payers yet.';
@@ -98,6 +104,55 @@ $('embedBtn').onclick=async()=>{const d=await j('/api/embed?address='+creator);a
 $('tipBtn').onclick=async e=>{e.target.disabled=true;e.target.textContent='Sending on testnet…';try{const r=await j('/api/demo/tip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({asset:$('tipAsset').value,amount:$('tipAmount').value,memo:$('tipMemo').value})});toast('✅ Tip sent: '+r.amount+' '+r.asset+' · <a target="_blank" href="'+r.explorer+'">tx '+short(r.hash)+' ↗</a>');await load(creator)}catch(err){toast('⚠️ '+err.message)}e.target.disabled=false;e.target.textContent='Send demo tip'};
 $('escBtn').onclick=async e=>{e.target.disabled=true;e.target.textContent='Locking escrow…';try{const r=await j('/api/demo/escrow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amount:$('escAmount').value})});toast('🔒 Escrow locked: '+r.amount+' XLM · <a target="_blank" href="'+r.explorer+'">tx '+short(r.hash)+' ↗</a>');await load(creator)}catch(err){toast('⚠️ '+err.message)}e.target.disabled=false;e.target.textContent='Lock escrow for creator'};
 $('vBtn').onclick=async()=>{try{const r=await j('/api/verify?tx='+$('vTx').value.trim()+'&creator='+creator);$('vOut').innerHTML=(r.verdict==='PROVEN_PAYOUT'?'<span class="badge">PROVEN PAYOUT</span>':'<span class="badge warn">'+r.verdict+'</span>')+'<br><span class="mut">ledger '+r.ledger+' · '+(r.memo||'no memo')+' · </span><a target="_blank" href="'+r.explorer+'">explorer ↗</a>'+r.paymentsToCreator.map(p=>'<br><span class="in">+'+fmt(p.amount)+' '+p.asset+'</span> <span class="mut">from '+short(p.from)+'</span>').join('')}catch(e){$('vOut').innerHTML='⚠️ '+e.message}};
+let freighter=null,frAddress=null;
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('failed to load '+src));document.head.appendChild(s)})}
+// Vendored bundles (stellar-sdk 17.5.0 + freighter-api 6.0.1) so wallet
+// signing works on the live server AND the static GitHub Pages snapshot.
+async function frApi(){if(!freighter){await loadScript('vendor/freighter-api.min.js');freighter=window.freighterApi}return freighter}
+async function frSignSubmit(unsignedXdr,networkPassphrase,label){
+  const api=await frApi();
+  const signed=await api.signTransaction(unsignedXdr,{networkPassphrase,address:frAddress});
+  const signedXdr=signed.signedTxXdr||signed;
+  const r=await fetch('https://horizon-testnet.stellar.org/transactions',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'tx='+encodeURIComponent(signedXdr)});
+  const d=await r.json();if(!r.ok)throw new Error(d.extras?.result_codes?.transaction||d.detail||r.status);
+  toast('✅ '+label+' signed in Freighter · <a target="_blank" href="https://stellar.expert/explorer/testnet/tx/'+d.hash+'">tx '+short(d.hash)+' ↗</a>');
+  await load(creator);return d;
+}
+$('frConnect').onclick=async e=>{e.target.disabled=true;try{
+  const api=await frApi();const conn=await api.isConnected();
+  if(!(conn.isConnected??conn))throw new Error('Freighter extension not detected — install from freighter.app');
+  const acc=await api.requestAccess();frAddress=acc.address||acc;
+  const net=await api.getNetworkDetails().catch(()=>null);
+  $('frAddr').innerHTML='Connected <span class="mono">'+frAddress+'</span>'+(net?' · network <b>'+net.network+'</b>'+(net.network!=='TESTNET'?' — switch Freighter to Testnet before signing':''):'');
+  e.target.textContent='Freighter connected';
+}catch(err){toast('⚠️ '+err.message);e.target.disabled=false}};
+const USDC_ISSUER='GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5';
+async function frBuildLocal(kind,extra){
+  // Static-demo fallback: build the same unsigned XDR in the browser with
+  // the official SDK (esm.sh), so Freighter signing works even when this
+  // page is a GitHub Pages snapshot without the live server.
+  if(!window.StellarSdk)await loadScript('vendor/stellar-sdk.min.js');
+  const S=window.StellarSdk;
+  const acct=await j('https://horizon-testnet.stellar.org/accounts/'+frAddress);
+  const asset=extra.asset==='USDC'?new S.Asset('USDC',USDC_ISSUER):S.Asset.native();
+  const b=new S.TransactionBuilder(new S.Account(frAddress,acct.sequence),{fee:'1000',networkPassphrase:S.Networks.TESTNET});
+  if(kind==='tip'){b.addOperation(S.Operation.payment({destination:creator,asset,amount:String(extra.amount)}));if(extra.memo)b.addMemo(S.Memo.text(String(extra.memo).slice(0,28)))}
+  else if(kind==='escrow'){const reclaim=Math.floor(Date.now()/1000)+7*86400;
+    b.addOperation(S.Operation.createClaimableBalance({asset,amount:String(extra.amount),claimants:[new S.Claimant(creator,S.Claimant.predicateUnconditional()),new S.Claimant(frAddress,S.Claimant.predicateNot(S.Claimant.predicateBeforeAbsoluteTime(String(reclaim))))]}))}
+  else if(kind==='milestone'){const now=Math.floor(Date.now()/1000);
+    [[30,0],[40,7],[30,30]].forEach(([amt,days])=>{const unlock=now+days*86400,reclaim=unlock+7*86400;
+      b.addOperation(S.Operation.createClaimableBalance({asset:S.Asset.native(),amount:String(amt),claimants:[new S.Claimant(creator,days===0?S.Claimant.predicateUnconditional():S.Claimant.predicateNot(S.Claimant.predicateBeforeAbsoluteTime(String(unlock)))),new S.Claimant(frAddress,S.Claimant.predicateNot(S.Claimant.predicateBeforeAbsoluteTime(String(reclaim))))]}))})}
+  return{unsignedXdr:b.setTimeout(86400).build().toXDR(),networkPassphrase:S.Networks.TESTNET};
+}
+async function frBuild(kind,extra,label,btn){if(!frAddress)return toast('⚠️ Connect Freighter first');btn.disabled=true;try{
+  let built;
+  try{built=await j('/api/wallet/build',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,source:frAddress,destination:creator,...extra})})}
+  catch(e){built=await frBuildLocal(kind,extra)}
+  await frSignSubmit(built.unsignedXdr,built.networkPassphrase,label);
+}catch(err){toast('⚠️ '+err.message)}btn.disabled=false}
+$('frTip').onclick=e=>frBuild('tip',{asset:$('tipAsset').value,amount:$('tipAmount').value,memo:$('tipMemo').value},'Tip',e.target);
+$('frEscrow').onclick=e=>frBuild('escrow',{asset:'XLM',amount:$('escAmount').value},'Escrow',e.target);
+$('frMilestone').onclick=e=>frBuild('milestone',{},'Milestone escrow',e.target);
 $('lang').onclick=e=>{e.preventDefault();$('hero').innerHTML='Payout kreator yang bisa <em>diverifikasi siapa pun.</em>';$('sub').textContent='Brand janji bayar lewat DM. Vinonimous memberi kreator clip halaman bukti Stellar yang bisa dibagikan — XLM + USDC Circle yang diterima, siapa yang membayar, escrow terkunci sebelum clip tayang, dan proof bundle ber-hash untuk negosiasi rate card berikutnya.';e.target.textContent='English'};
 (async()=>{const c=await j('/api/config');$('issuer').textContent=c.usdcIssuer;$('vTx').value=c.seedTx;const q=new URLSearchParams(location.search).get('creator');await load(q||c.creator)})().catch(e=>toast('⚠️ '+e.message));
 </script></body></html>
